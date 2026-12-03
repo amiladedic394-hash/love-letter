@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A letter for you</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0b0b0b; --navy2:#181818; --deep:#000;
+  --paper:#ffffff; --ink:#0b0b0b; --pink:#e10600; --pink-dk:#b00000; --line:#e8c9c9; --sky:#ffffff;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%}
+body{margin:0;min-height:100%;color:var(--ink);background-color:var(--navy);
+  background-image:conic-gradient(var(--navy2) 25%,transparent 0 50%,var(--navy2) 0 75%,transparent 0);background-size:16px 16px;
+  font-family:"Pixelify Sans",ui-monospace,"Courier New",monospace;
+  padding:clamp(1rem,5vw,3.5rem) clamp(.8rem,5vw,3.5rem) 7rem}
+canvas{image-rendering:pixelated}
+
+/* ---------- envelope scene ---------- */
+.scene{position:fixed;inset:0;z-index:10;display:grid;place-items:center;align-content:center;gap:2.8rem;
+  background-color:var(--navy);background-image:conic-gradient(var(--navy2) 25%,transparent 0 50%,var(--navy2) 0 75%,transparent 0);background-size:16px 16px;
+  transition:opacity .6s steps(6),transform .6s steps(6),visibility .6s}
+.scene.away{opacity:0;transform:translateY(48px);visibility:hidden;pointer-events:none}
+.env{--w:min(24rem,86vw);position:relative;width:var(--w);aspect-ratio:3/2;perspective:900px;filter:drop-shadow(8px 8px 0 var(--pink))}
+.env>*{position:absolute}
+.env canvas.cv{inset:0;width:100%;height:100%}
+.note{left:7%;right:7%;top:6%;height:94%;z-index:1;background-color:var(--paper);border:4px solid var(--deep);
+  background-image:repeating-linear-gradient(transparent 0 14px,var(--line) 14px 16px);background-position:0 22px;
+  transition:transform 1.1s steps(10) .8s}
+.pocket{z-index:2}
+.flap{inset:0;width:100%;height:100%;z-index:3;transform-origin:50% 0;transform-style:preserve-3d;transition:transform .8s steps(6),z-index 0s}
+.flap canvas{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flap .fb{transform:rotateX(180deg)}
+.seal{all:unset;cursor:pointer;position:absolute;z-index:4;left:50%;top:54%;width:3.6rem;height:3.6rem;margin:-1.8rem 0 0 -1.8rem;
+  transition:transform .2s steps(2),opacity .3s steps(3)}
+.seal canvas{width:100%;height:100%}
+.seal:hover{transform:scale(1.15)}
+.seal:focus-visible{outline:4px dashed #fff;outline-offset:4px}
+.cue{margin:0;max-width:22rem;text-align:center;color:var(--paper);font:.72rem/2 "Press Start 2P",monospace;transition:opacity .3s steps(3)}
+.env.open .seal{opacity:0;pointer-events:none}
+.env.open .flap{transform:rotateX(180deg);z-index:0;transition:transform .8s steps(6),z-index 0s .4s}
+.env.open .note{transform:translateY(-72%)}
+
+/* ---------- the paper ---------- */
+.page{max-width:44rem;margin:3vh auto 0;background:var(--paper);color:var(--ink);min-height:70vh;
+  border:4px solid var(--deep);box-shadow:10px 10px 0 var(--pink);padding:clamp(1.6rem,6vw,3.5rem);
+  background-image:repeating-linear-gradient(transparent 0 calc(1.45em*1.0 - 2px),transparent 0);
+  opacity:0;transform:translateY(32px);transition:opacity .6s steps(5),transform .6s steps(5)}
+.page.show{opacity:1;transform:none}
+#letter{font-size:clamp(1.05rem,2.9vw,1.3rem);line-height:1.55}
+#letter p{margin:0 0 1em}
+#letter .to{color:var(--pink-dk);font-weight:700}
+#letter .sig{font-weight:700;margin-top:1.3em}
+.caret{display:inline-block;width:.55em;height:1em;background:var(--pink);margin-left:.1em;vertical-align:-.12em;animation:blink 1s steps(1) infinite}
+.caret.typing{animation:none}
+@keyframes blink{50%{opacity:0}}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:1rem clamp(1rem,5vw,3.5rem) calc(1rem + env(safe-area-inset-bottom,0px));
+  display:flex;justify-content:flex-end;gap:1rem}
+.ctrl{all:unset;cursor:pointer;background:var(--sky);color:var(--deep);font:.62rem/1 "Press Start 2P",monospace;padding:.9rem 1rem;
+  border:4px solid #fff;box-shadow:4px 4px 0 var(--pink);touch-action:manipulation}
+.ctrl:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--pink)}
+.ctrl:active{transform:translate(4px,4px);box-shadow:none}
+.ctrl:focus-visible{outline:4px dashed #fff;outline-offset:3px}
+.progress{position:fixed;top:0;left:0;height:10px;width:0;background:var(--pink);border-bottom:4px solid var(--deep);z-index:20}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+@media (max-width:560px){
+  body{padding:.8rem .6rem 6.5rem}
+  .scene{gap:2rem;padding:0 1rem}
+  .env{--w:88vw}
+  .seal{width:3rem;height:3rem;margin:-1.5rem 0 0 -1.5rem}
+  .cue{font-size:.6rem;max-width:18rem}
+  .page{margin-top:.8rem;min-height:60vh;border-width:3px;box-shadow:6px 6px 0 var(--pink);padding:1.3rem 1.1rem}
+  #letter{font-size:1.05rem;line-height:1.6}
+  .bar{padding:.8rem .8rem calc(.8rem + env(safe-area-inset-bottom,0px));gap:.7rem}
+  .ctrl{flex:1;text-align:center;padding:1rem .5rem;font-size:.58rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+
+<div class="scene" id="scene">
+  <div class="env" id="env">
+    <canvas class="cv back" id="cvBack"></canvas>
+    <div class="note"></div>
+    <canvas class="cv pocket" id="cvPocket"></canvas>
+    <div class="flap"><canvas id="cvFlap"></canvas><canvas id="cvFlapIn" class="fb"></canvas></div>
+    <button class="seal" id="open" aria-label="Open the envelope"><canvas id="cvHeart"></canvas></button>
+  </div>
+  <p class="cue" id="cue">A letter came for you. Press the heart to open it.</p>
+</div>
+
+<main class="page" id="page"><article id="letter" aria-label="Love letter"></article></main>
+<div class="bar">
+  <button class="ctrl" id="skip" hidden>Show all</button>
+  <button class="ctrl" id="replay" hidden>Read again</button>
+</div>
+
+<script>
+/* ---- EDIT YOUR LETTER HERE ----
+   t: "to" = greeting, "p" = paragraph, "sig" = sign-off (use \n for a line break)
+   WPM: typing speed. 200 is a calm reading pace. */
+const WPM = 200;
+const LETTER = [
+  {t:"to",  s:"My angel,"},
+  {t:"p",   s:"There are truths in this world that words can barely hold but I’ll give it a try."},
+  {t:"p",   s:"I love you infinitely and inexpressibly. Tonight, tomorrow and forever. If I were to live a thousand lives, I would belong to you in all of them."},
+  {t:"p",   s:"Getting to know you has been the most wonderful experience ever. I love that there will still be more of you to meet next month, next year and in all the tomorrows we get, I love that you’re not finished, and I love most of all that we get to be there for each other through it."},
+  {t:"p",   s:"As long as I’m alive you’ll always have someone who’s proud of you in everything. Don’t ever think that your absence can make me forget you. In case you ever foolishly forget – I am never not thinking about you."},
+  {t:"p",   s:"I find you everywhere. This morning I tasted you in my coffee. You are sewn on everything I see."},
+  {t:"p",   s:"Thank you for everything you are and for sharing it with me, I adore you with my entire being."},
+  {t:"sig", s:"Love,\nMila"}
+];
+
+/* ---- pixel art: every shape is drawn on a tiny grid and scaled up ---- */
+function pixels(id, W, H, inside, fill, line){
+  const c = document.getElementById(id); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    if(!inside(x,y)) continue;
+    const edge = !inside(x-1,y)||!inside(x+1,y)||!inside(x,y-1)||!inside(x,y+1);
+    g.fillStyle = edge ? line : (typeof fill==='function' ? fill(x,y) : fill); g.fillRect(x,y,1,1);
+  }
+}
+const W=48, H=32, APEX=17, DK='#000';
+const rect = (x,y)=> x>=0&&x<W&&y>=0&&y<H;
+const flapIn = (x,y)=> rect(x,y)&&y<=APEX&&Math.abs(x+.5-W/2)<=(W/2)*(1-y/APEX);
+const stripe = (x,y)=> ((x+y)%4<2 ? '#a30000' : '#8a0000');            // red striped lining
+const fold = (x,y)=>{ const mx = x<W/2 ? x : W-1-x; return Math.abs(y-(H-1-mx*0.5))<0.7; };  // diagonal fold lines
+pixels('cvBack',  W,H, rect, stripe, DK);
+pixels('cvPocket',W,H, (x,y)=>rect(x,y)&&!flapIn(x,y), (x,y)=> (fold(x,y)||y===H-2) ? '#d4d4d4' : '#ffffff', DK);
+pixels('cvFlap',  W,H, flapIn, (x,y)=> (!flapIn(x-2,y)||!flapIn(x+2,y)||!flapIn(x,y+2)) ? '#dedede' : '#ffffff', DK);
+pixels('cvFlapIn',W,H, (x,y)=>flapIn(x,H-1-y), stripe, DK);   // underside of the flap, seen once it opens
+const HEART = ['.XX.XX.','XXXXXXX','XXXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'];
+pixels('cvHeart', 9,9, (x,y)=> HEART[y-1] && HEART[y-1][x-1]==='X', (x,y)=> ((x===3&&y===3)||(x===2&&y===3)) ? '#ff8a80' : '#e10600', '#5a0000');
+
+/* ---- typewriter ---- */
+const $ = id => document.getElementById(id);
+const letter = $('letter'), skipBtn = $('skip'), replayBtn = $('replay'), bar = $('progress');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const total = LETTER.reduce((n,b)=>n+b.s.length,0);
+let timer = null, run = 0, opened = false;
+
+const caret = document.createElement('span');
+caret.className = 'caret'; caret.setAttribute('aria-hidden','true');
+
+function makeBlocks(){
+  letter.innerHTML = '';
+  return LETTER.map(b=>{
+    const p = document.createElement('p');
+    if(b.t!=='p') p.className = b.t;
+    letter.appendChild(p);
+    return p;
+  });
+}
+
+function delayFor(ch, next){
+  let d = (12000 / WPM) * (0.75 + Math.random()*0.5);   // ms per character
+  if(/[.!?]/.test(ch) && (!next || next===' ' || next==='\n')) d += 600;
+  else if(/[,;:]/.test(ch)) d += 280;
+  else if(ch==='\n') d += 500;
+  return d;
+}
+
+function showAll(){
+  clearTimeout(timer); run++;
+  const ps = makeBlocks();
+  LETTER.forEach((b,i)=>{
+    b.s.split('\n').forEach((line,j)=>{
+      if(j) ps[i].appendChild(document.createElement('br'));
+      ps[i].appendChild(document.createTextNode(line));
+    });
+  });
+  caret.classList.remove('typing');
+  ps[ps.length-1].appendChild(caret);
+  bar.style.width = '100%';
+  skipBtn.hidden = true; replayBtn.hidden = false;
+}
+
+function type(){
+  clearTimeout(timer);
+  const myRun = ++run;
+  const ps = makeBlocks();
+  let bi = 0, ci = 0, typed = 0, node;
+  skipBtn.hidden = false; replayBtn.hidden = true;
+  caret.classList.add('typing');
+  const startBlock = () => { node = document.createTextNode(''); ps[bi].appendChild(node); ps[bi].appendChild(caret); };
+  startBlock();
+
+  (function tick(){
+    if(myRun !== run) return;
+    const s = LETTER[bi].s, ch = s[ci];
+    if(ch === '\n'){
+      ps[bi].insertBefore(document.createElement('br'), caret);
+      node = document.createTextNode(''); ps[bi].insertBefore(node, caret);
+    } else node.data += ch;
+    ci++; typed++;
+    bar.style.width = (typed/total*100) + '%';
+    caret.scrollIntoView({block:'center',behavior:'smooth'});
+    let d = delayFor(ch, s[ci]);
+    if(ci >= s.length){
+      bi++; ci = 0;
+      if(bi >= LETTER.length){
+        timer = setTimeout(()=>{ if(myRun===run){ caret.classList.remove('typing'); skipBtn.hidden = true; replayBtn.hidden = false; } }, 300);
+        return;
+      }
+      timer = setTimeout(()=>{ if(myRun===run){ startBlock(); tick(); } }, d + 700);
+      return;
+    }
+    timer = setTimeout(tick, d);
+  })();
+}
+
+function reveal(){
+  $('scene').classList.add('away');
+  $('page').classList.add('show');
+  setTimeout(()=>{ reduce ? showAll() : type(); }, reduce ? 0 : 700);
+}
+
+$('open').addEventListener('click', ()=>{
+  if(opened) return; opened = true;
+  $('env').classList.add('open');
+  $('cue').style.opacity = 0;
+  setTimeout(reveal, reduce ? 0 : 2400);   // flap opens, note slides out, then we move to the paper
+});
+skipBtn.addEventListener('click', showAll);
+replayBtn.addEventListener('click', ()=>{ window.scrollTo({top:0,behavior:'smooth'}); bar.style.width='0'; type(); });
+</script>
+</body>
+</html>
